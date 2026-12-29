@@ -12,6 +12,10 @@ namespace FaceTrackingApp
         public MainWindow()
         {
             InitializeComponent();
+            // Mindestgröße gilt für den Inhalt und wächst oder schrumpft mit dessen Maßstab
+            var (minWidth, minHeight) = (MinWidth, MinHeight);
+            var fit = new ScreenFit(this, new DesignSize(Width, Height));
+            fit.ZoomChanged += () => (MinWidth, MinHeight) = (minWidth * fit.Zoom, minHeight * fit.Zoom);
             DataContext = _viewModel;
             Loaded += OnLoaded;
             Closing += OnClosing;
