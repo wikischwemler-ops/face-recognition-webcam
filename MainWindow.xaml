@@ -7,8 +7,8 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainWindowViewModel}"
         Title="Gesichtserkennung &amp; Verfolgung"
-        Height="820" Width="1360" MinWidth="720" MinHeight="480"
-        WindowStartupLocation="Manual"
+        Height="820" Width="1360" MinWidth="720" MinHeight="620"
+        WindowStartupLocation="CenterScreen"
         Background="{StaticResource WindowBackgroundBrush}"
         Foreground="{StaticResource TextBrush}"
         UseLayoutRounding="True">
@@ -66,10 +66,10 @@
                     </StackPanel>
                 </StackPanel>
 
-                <!-- Spalte "*": bei schmalem Fenster bricht die Leiste um, statt das Fenster zu verbreitern -->
+                <!-- Spalte "*": Bei schmalem Fenster bricht die Leiste um, statt rechts abgeschnitten zu werden -->
                 <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
                     <TextBlock Style="{StaticResource Label}" Text="Kamera" />
-                    <ComboBox Width="300" ItemsSource="{Binding Cameras}" SelectedItem="{Binding SelectedCamera}"
+                    <ComboBox Width="264" ItemsSource="{Binding Cameras}" SelectedItem="{Binding SelectedCamera}"
                               ToolTip="Alle aktuell im Geräte-Manager aktivierten Kameras" VerticalAlignment="Center">
                         <ComboBox.ItemTemplate>
                             <DataTemplate>
@@ -77,7 +77,7 @@
                                     <TextBlock Style="{StaticResource IconText}" Text="{Binding KindIcon}"
                                                FontSize="15" Margin="0,0,8,0" />
                                     <TextBlock Text="{Binding Name}" VerticalAlignment="Center"
-                                               MaxWidth="200" TextTrimming="CharacterEllipsis" />
+                                               MaxWidth="150" TextTrimming="CharacterEllipsis" />
                                     <Border Margin="8,0,0,0" Padding="6,1" CornerRadius="4"
                                             Background="{StaticResource BadgeBrush}" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding KindLabel}" FontSize="11"
@@ -97,9 +97,9 @@
                     <ComboBox Width="130" ItemsSource="{Binding Resolutions}" SelectedItem="{Binding SelectedResolution}"
                               VerticalAlignment="Center" />
 
-                    <CheckBox Content="Spiegeln" IsChecked="{Binding Mirror}" Margin="18,0,0,0" VerticalAlignment="Center" />
-                    <CheckBox Content="Rahmen" IsChecked="{Binding ShowOverlay}" Margin="12,0,0,0" VerticalAlignment="Center" />
-                    <CheckBox Content="Augen" IsChecked="{Binding ShowEyes}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                    <CheckBox Content="Spiegeln" MinWidth="0" IsChecked="{Binding Mirror}" Margin="18,0,0,0" VerticalAlignment="Center" />
+                    <CheckBox Content="Rahmen" MinWidth="0" IsChecked="{Binding ShowOverlay}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                    <CheckBox Content="Augen" MinWidth="0" IsChecked="{Binding ShowEyes}" Margin="12,0,0,0" VerticalAlignment="Center" />
 
                     <Button Command="{Binding ToggleCameraCommand}" Margin="18,0,0,0" Padding="16,7"
                             Background="{StaticResource AccentBrush}" Foreground="#0B1A26" VerticalAlignment="Center">
