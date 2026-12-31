@@ -7,8 +7,8 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainWindowViewModel}"
         Title="Gesichtserkennung &amp; Verfolgung"
-        Height="820" Width="1360" MinWidth="1000" MinHeight="620"
-        WindowStartupLocation="CenterScreen"
+        Height="820" Width="1360" MinWidth="720" MinHeight="480"
+        WindowStartupLocation="Manual"
         Background="{StaticResource WindowBackgroundBrush}"
         Foreground="{StaticResource TextBrush}"
         UseLayoutRounding="True">
@@ -54,10 +54,9 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
                     <TextBlock Style="{StaticResource IconText}" Text="&#xE8D4;" FontSize="22"
                                Foreground="{StaticResource AccentBrush}" Margin="0,0,10,0" />
                     <StackPanel>
@@ -67,9 +66,10 @@
                     </StackPanel>
                 </StackPanel>
 
-                <WrapPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- Spalte "*": bei schmalem Fenster bricht die Leiste um, statt das Fenster zu verbreitern -->
+                <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
                     <TextBlock Style="{StaticResource Label}" Text="Kamera" />
-                    <ComboBox Width="340" ItemsSource="{Binding Cameras}" SelectedItem="{Binding SelectedCamera}"
+                    <ComboBox Width="300" ItemsSource="{Binding Cameras}" SelectedItem="{Binding SelectedCamera}"
                               ToolTip="Alle aktuell im Geräte-Manager aktivierten Kameras" VerticalAlignment="Center">
                         <ComboBox.ItemTemplate>
                             <DataTemplate>
@@ -117,7 +117,7 @@
         <Grid Grid.Row="1" Margin="0,12,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="300" />
+                <ColumnDefinition x:Name="SidePanelColumn" Width="300" />
             </Grid.ColumnDefinitions>
 
             <!-- Video + Overlay: beide in derselben Pixel-Fläche, die Viewbox skaliert sie gemeinsam -->

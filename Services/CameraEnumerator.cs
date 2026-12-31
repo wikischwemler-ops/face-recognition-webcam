@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
@@ -15,6 +16,7 @@ namespace FaceTrackingApp.Services
     /// Liest die aktuell im Geräte-Manager aktivierten Kameras.
     /// <list type="bullet">
     /// <item>DirectShow liefert Namen, Gerätepfad und exakt den Index, den OpenCV (CAP_DSHOW) verwendet.</item>
+    /// <item>Media Foundation liefert zusätzlich Kameras, die DirectShow nicht kennt (viele eingebaute Laptop-Kameras).</item>
     /// <item>Windows.Devices.Enumeration liefert Einbauort (EnclosureLocation) und Container-ID → intern/extern.</item>
     /// </list>
     /// </summary>
@@ -26,8 +28,9 @@ namespace FaceTrackingApp.Services
 
         public static async Task<IReadOnlyList<CameraInfo>> GetCamerasAsync(CancellationToken ct = default)
         {
-            // DirectShow-Enumeration (COM) im Threadpool, damit die UI nie blockiert.
+            // DirectShow- und Media-Foundation-Enumeration (COM) im Threadpool, damit die UI nie blockiert.
             var dshowTask = Task.Run(EnumerateDirectShow, ct);
+            var mfTask = Task.Run(MediaFoundationCameras.Enumerate, ct);
 
             Dictionary<string, DeviceInformation> winrtById = new(StringComparer.OrdinalIgnoreCase);
             List<DeviceInformation> winrtAll = new();
@@ -48,27 +51,112 @@ namespace FaceTrackingApp.Services
             }
 
             var dshow = await dshowTask.ConfigureAwait(false);
-            var result = new List<CameraInfo>(dshow.Count);
+            var mf = await mfTask.ConfigureAwait(false);
+            var result = new List<CameraInfo>(Math.Max(dshow.Count, mf.Count));
+            var usedMf = new HashSet<int>();
+            var usedWinrt = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+            // 1) Alles, was DirectShow kennt – mit passendem Media-Foundation-Index als Ausweichweg
             foreach (var dev in dshow)
             {
-                winrtById.TryGetValue(NormalizeDeviceId(dev.DevicePath), out var info);
-                // Fallback für Kameras, deren DirectShow-Pfad anders aussieht (z. B. Sensorgruppen)
-                info ??= winrtAll.FirstOrDefault(w => string.Equals(w.Name, dev.Name, StringComparison.OrdinalIgnoreCase));
-
+                var info = FindWinrt(dev.DevicePath, dev.Name, winrtById, winrtAll);
+                if (info is not null)
+                    usedWinrt.Add(info.Id);
                 if (info is not null && !info.IsEnabled)
                     continue; // im Geräte-Manager deaktiviert
 
-                result.Add(new CameraInfo(dev.Index, dev.Name, dev.DevicePath, Classify(dev, info)));
+                var mfDev = FindMf(dev.DevicePath, dev.Name, mf, usedMf);
+                if (mfDev is not null)
+                    usedMf.Add(mfDev.Index);
+
+                result.Add(new CameraInfo(dev.Index, dev.Name, dev.DevicePath, Classify(dev.DevicePath, info), mfDev?.Index ?? -1));
             }
 
+            // 2) Kameras, die nur Media Foundation kennt (typisch für eingebaute MIPI-Kameras)
+            foreach (var dev in mf)
+            {
+                if (usedMf.Contains(dev.Index))
+                    continue;
+                var info = FindWinrt(dev.SymbolicLink, dev.Name, winrtById, winrtAll);
+                if (info is not null)
+                    usedWinrt.Add(info.Id);
+                if (info is not null && !info.IsEnabled)
+                    continue;
+                result.Add(new CameraInfo(-1, dev.Name, dev.SymbolicLink, Classify(dev.SymbolicLink, info), dev.Index));
+            }
+
+            // 3) Notlösung, falls Media Foundation nichts liefern konnte: Windows kennt die Kamera,
+            //    DirectShow nicht → mit ihrer Position in der Windows-Liste als MSMF-Index versuchen.
+            if (mf.Count == 0)
+            {
+                for (int i = 0; i < winrtAll.Count; i++)
+                {
+                    var info = winrtAll[i];
+                    if (usedWinrt.Contains(info.Id) || !info.IsEnabled)
+                        continue;
+                    result.Add(new CameraInfo(-1, info.Name, info.Id, Classify(info.Id, info), i));
+                }
+            }
+
+            WriteDiagnostics(dshow, mf, winrtAll, result);
             return result;
+        }
+
+        private static DeviceInformation? FindWinrt(string path, string name,
+            Dictionary<string, DeviceInformation> byId, List<DeviceInformation> all)
+        {
+            byId.TryGetValue(NormalizeDeviceId(path), out var info);
+            // Fallback für Kameras, deren Pfad anders aussieht (z. B. Sensorgruppen)
+            return info ?? all.FirstOrDefault(w => string.Equals(w.Name, name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static MediaFoundationCameras.Device? FindMf(string path, string name,
+            List<MediaFoundationCameras.Device> mf, HashSet<int> used)
+        {
+            string id = NormalizeDeviceId(path);
+            if (id.Length > 0)
+            {
+                var byPath = mf.FirstOrDefault(m => !used.Contains(m.Index) && NormalizeDeviceId(m.SymbolicLink) == id);
+                if (byPath is not null)
+                    return byPath;
+            }
+            return mf.FirstOrDefault(m => !used.Contains(m.Index) && string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>Pfad der Diagnosedatei mit allen gefundenen Kameras (hilft bei Problemen auf fremden Geräten).</summary>
+        public static string DiagnosticsPath => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FaceTrackingApp", "kameras.txt");
+
+        private static void WriteDiagnostics(List<DirectShowDevice> dshow, List<MediaFoundationCameras.Device> mf,
+            List<DeviceInformation> winrt, List<CameraInfo> result)
+        {
+            try
+            {
+                var lines = new List<string> { $"Stand: {DateTime.Now:yyyy-MM-dd HH:mm:ss}", "", "DirectShow:" };
+                lines.AddRange(dshow.Select(d => $"  [{d.Index}] {d.Name} | {d.DevicePath}"));
+                lines.Add("");
+                lines.Add("Media Foundation:");
+                lines.AddRange(mf.Select(d => $"  [{d.Index}] {d.Name} | {d.SymbolicLink}"));
+                lines.Add("");
+                lines.Add("Windows (Geräte-Manager):");
+                lines.AddRange(winrt.Select(w => $"  {w.Name} | aktiviert={w.IsEnabled} | {w.Id}"));
+                lines.Add("");
+                lines.Add("In der App angezeigt:");
+                lines.AddRange(result.Select(c => $"  {c.Name} | {c.KindLabel} | DSHOW={c.DirectShowIndex} MSMF={c.MsmfIndex}"));
+
+                Directory.CreateDirectory(Path.GetDirectoryName(DiagnosticsPath)!);
+                File.WriteAllLines(DiagnosticsPath, lines);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Kamera-Diagnose nicht schreibbar: {ex.Message}");
+            }
         }
 
         /// <summary>Überwacht An-/Abstecken bzw. Aktivieren/Deaktivieren von Kameras.</summary>
         public static DeviceWatcher CreateWatcher() => DeviceInformation.CreateWatcher(DeviceClass.VideoCapture);
 
-        private static CameraKind Classify(DirectShowDevice dev, DeviceInformation? info)
+        private static CameraKind Classify(string devicePath, DeviceInformation? info)
         {
             if (info is not null)
             {
@@ -80,7 +168,7 @@ namespace FaceTrackingApp.Services
                     return CameraKind.Intern;
             }
 
-            var path = dev.DevicePath.ToLowerInvariant();
+            var path = (devicePath ?? string.Empty).ToLowerInvariant();
             if (string.IsNullOrEmpty(path) || !path.StartsWith(@"\\?\", StringComparison.Ordinal))
                 return CameraKind.Virtuell; // z. B. OBS Virtual Camera (reiner DirectShow-Filter)
             if (path.Contains(@"\\?\root#", StringComparison.Ordinal) || path.Contains("vcam", StringComparison.Ordinal))

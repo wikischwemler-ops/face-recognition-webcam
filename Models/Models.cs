@@ -13,11 +13,12 @@ namespace FaceTrackingApp.Models
     }
 
     /// <summary>Eine im System (Geräte-Manager) verfügbare Kamera.</summary>
-    /// <param name="DirectShowIndex">Index für OpenCV (DirectShow-Reihenfolge).</param>
+    /// <param name="DirectShowIndex">Index für OpenCV mit DirectShow (-1 = nur über Media Foundation erreichbar).</param>
     /// <param name="Name">Anzeigename wie im Geräte-Manager.</param>
     /// <param name="DevicePath">Eindeutiger Gerätepfad (stabil über Neustarts/Umstecken am selben Port).</param>
     /// <param name="Kind">Intern/extern/virtuell.</param>
-    public sealed record CameraInfo(int DirectShowIndex, string Name, string DevicePath, CameraKind Kind)
+    /// <param name="MsmfIndex">Index für OpenCV mit Media Foundation (-1 = unbekannt).</param>
+    public sealed record CameraInfo(int DirectShowIndex, string Name, string DevicePath, CameraKind Kind, int MsmfIndex = -1)
     {
         public string KindLabel => Kind switch
         {
@@ -42,7 +43,7 @@ namespace FaceTrackingApp.Models
             other is not null &&
             (!string.IsNullOrEmpty(DevicePath)
                 ? string.Equals(DevicePath, other.DevicePath, StringComparison.OrdinalIgnoreCase)
-                : Name == other.Name && DirectShowIndex == other.DirectShowIndex);
+                : Name == other.Name && DirectShowIndex == other.DirectShowIndex && MsmfIndex == other.MsmfIndex);
 
         public override string ToString() => DisplayName;
     }
