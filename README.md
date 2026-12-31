@@ -20,4 +20,4 @@ dotnet run -c Release
 
 `build.cmd` creates an EXE in `publish\` that runs without an installed .NET.
 
-Technology, troubleshooting and licenses: [manual (German)](docs/handbuch.md).
+Technology, troubleshooting and licenses: [manual](docs/manual.md).
