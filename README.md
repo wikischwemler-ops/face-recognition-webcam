@@ -1,23 +1,23 @@
-# Gesichtserkennung & Verfolgung
+# Face detection and tracking
 
-Windows-Programm, das Gesichter im Bild der Webcam in Echtzeit erkennt und verfolgt. Jedes Gesicht behält seine Nummer, auf Wunsch werden auch die Augen markiert. Interne, USB- und virtuelle Kameras werden beim An- und Abstecken sofort erkannt.
+Windows program that detects and tracks faces in the webcam picture in real time. Every face keeps its number, and the eyes can be marked as well. Internal, USB and virtual cameras are noticed as soon as they are plugged in or removed.
 
-![Das ganze Fenster vor dem Einschalten der Kamera](docs/images/start.png)
+![The whole window before the camera is switched on](docs/images/start.png)
 
-## Kurz gesagt
+## Key points
 
-- Mehrere Gesichter gleichzeitig, das größte steht im Fokus
-- Auflösung bis 1920 × 1080, Spiegeln, Rahmen ein und aus
-- Das Video bleibt flüssig, auch wenn die Erkennung langsamer ist
+- Several faces at once, the largest one is in focus
+- Resolution up to 1920 × 1080, mirroring, frames on and off
+- The video stays smooth even when detection is slower
 
-## Bauen und starten
+## Build and run
 
-Nötig sind Windows 10 oder 11 (x64) und das .NET 10 SDK.
+You need Windows 10 or 11 (x64) and the .NET 10 SDK.
 
 ```powershell
 dotnet run -c Release
 ```
 
-`build.cmd` erzeugt in `publish\` eine EXE, die ohne installiertes .NET läuft.
+`build.cmd` creates an EXE in `publish\` that runs without an installed .NET.
 
-Technik, Fehlerbehebung und Lizenzen: [Handbuch](docs/handbuch.md).
+Technology, troubleshooting and licenses: [manual (German)](docs/handbuch.md).
