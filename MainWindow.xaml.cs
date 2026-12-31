@@ -12,9 +12,26 @@ namespace FaceTrackingApp
         public MainWindow()
         {
             InitializeComponent();
+            // Mindestgröße gilt für den Inhalt und wächst oder schrumpft mit dessen Maßstab
+            var (minWidth, minHeight) = (MinWidth, MinHeight);
+            var fit = new ScreenFit(this, new DesignSize(Width, Height));
+            fit.ZoomChanged += () =>
+            {
+                (MinWidth, MinHeight) = (minWidth * fit.Zoom, minHeight * fit.Zoom);
+                UpdateSidePanelWidth(fit.ContentWidth);
+            };
+            SizeChanged += (_, _) => UpdateSidePanelWidth(fit.ContentWidth);
             DataContext = _viewModel;
             Loaded += OnLoaded;
             Closing += OnClosing;
+        }
+
+        // ------------------------------------------------------------------ Seitenleiste
+
+        /// <summary>Seitenleiste bei schmalem Fenster verkleinern, damit für das Video genug Platz bleibt.</summary>
+        private void UpdateSidePanelWidth(double w)
+        {
+            SidePanelColumn.Width = new GridLength(w < 900 ? 220 : w < 1150 ? 260 : 300);
         }
 
         private async void OnLoaded(object sender, RoutedEventArgs e)

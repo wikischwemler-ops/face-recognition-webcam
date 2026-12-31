@@ -15,6 +15,8 @@
     <Platforms>AnyCPU;x64</Platforms>
     <RootNamespace>FaceTrackingApp</RootNamespace>
     <AssemblyName>FaceTrackingApp</AssemblyName>
+    <!-- Skalierung je Bildschirm (Per-Monitor V2) -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- WPF Fluent-Theme (ThemeMode) ist als "experimentell" markiert -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <TieredPGO>true</TieredPGO>

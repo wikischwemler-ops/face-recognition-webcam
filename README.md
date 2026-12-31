@@ -3,6 +3,10 @@
 Echtzeit-Gesichtserkennung mit Mehrfach-Tracking für Windows 10/11. Kameras werden direkt aus dem
 Geräte-Manager gelesen (intern, extern/USB, virtuell), An- und Abstecken wird live erkannt.
 
+![Startansicht vor dem Einschalten der Kamera](docs/images/start.png)
+
+*Startansicht vor dem Einschalten der Kamera*
+
 ## Voraussetzungen
 
 - Windows 10 (1809+) oder Windows 11, **x64**
@@ -59,7 +63,9 @@ Kamera-Thread ──► neuestes Frame (Double-Buffer, kein Stau)
 App.xaml(.cs)                     Fluent-Dark-Theme, globale Fehlerbehandlung
 MainWindow.xaml(.cs)              Oberfläche
 Models/Models.cs                  CameraInfo, BoxF, Erkennungs-/Tracking-Daten
-Services/CameraEnumerator.cs      Kameraliste (DirectShow + Windows.Devices.Enumeration), Hot-Plug
+ScreenFit.cs, WindowFit.cs        Fenster immer ganz auf dem Bildschirm, Inhalt passend skaliert
+Services/CameraEnumerator.cs      Kameraliste (DirectShow, Media Foundation, Windows.Devices.Enumeration), Hot-Plug
+Services/MediaFoundationCameras.cs  Kameras, die nur Media Foundation kennt (viele eingebaute Laptop-Kameras)
 Services/CameraService.cs         Capture-Thread, Double-Buffer
 Services/FaceDetectionService.cs  Detektoren (YuNet/SSD/Haar) + Erkennungs-Thread
 Services/FaceTracker.cs           Multi-Face-Tracking mit IDs und Glättung
@@ -70,10 +76,15 @@ Assets/                           Modelle (werden ins Ausgabeverzeichnis kopiert
 ## Fehlerbehebung
 
 - **Kamera lässt sich nicht öffnen:** andere App (Teams, Zoom, Kamera-App) schließen; Windows-Einstellungen › Datenschutz › Kamera › „Desktop-Apps Zugriff erlauben“.
-- **Kamera fehlt in der Liste:** im Geräte-Manager unter „Kameras“ bzw. „Bildverarbeitungsgeräte“ prüfen, ob sie aktiviert ist; dann ⟳ klicken.
+- **Kamera fehlt in der Liste:** im Geräte-Manager unter „Kameras“ bzw. „Bildverarbeitungsgeräte“ prüfen, ob sie aktiviert ist; dann ⟳ klicken. Alle gefundenen Geräte stehen in `%LOCALAPPDATA%\FaceTrackingApp\kameras.txt`.
 - **Detektor zeigt „ResNet-SSD“ statt „YuNet“:** Build hatte kein Internet – einfach erneut bauen.
 
 ## Lizenzen
 
 - OpenCvSharp / OpenCV: Apache 2.0
 - YuNet (OpenCV Zoo): MIT · ResNet-SSD-Gesichtsmodell und Haar-Cascade: OpenCV-Lizenz (BSD/Apache)
+
+## Branch-Namen
+
+Neue Branches heißen `präfix/name`, zum Beispiel `fix/window-size`. Die Prüfung läuft lokal vor jedem Push;
+einmal je Klon einschalten mit `tools\git_hooks_einrichten.bat`.

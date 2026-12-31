@@ -44,10 +44,19 @@ namespace FaceTrackingApp.Services
         {
             Stop();
 
-            // DirectShow: Index entspricht exakt der Enumeration und öffnet deutlich schneller als MSMF.
-            var capture = TryOpen(camera.DirectShowIndex, VideoCaptureAPIs.DSHOW, resolution)
-                          ?? TryOpen(camera.DirectShowIndex, VideoCaptureAPIs.MSMF, resolution)
-                          ?? throw new InvalidOperationException(
+            // DirectShow zuerst (öffnet schneller), sonst Media Foundation – jeweils mit dem Index aus DEREN Aufzählung.
+            // Eingebaute Laptop-Kameras (MIPI/IPU) gibt es oft nur über Media Foundation.
+            VideoCapture? capture = null;
+            if (camera.DirectShowIndex >= 0)
+                capture = TryOpen(camera.DirectShowIndex, VideoCaptureAPIs.DSHOW, resolution, forceMjpg: true);
+            if (capture is null && camera.MsmfIndex >= 0)
+            {
+                capture = TryOpen(camera.MsmfIndex, VideoCaptureAPIs.MSMF, resolution, forceMjpg: false)
+                          // manche Treiber lehnen jede gesetzte Auflösung ab → Standardformat der Kamera nehmen
+                          ?? TryOpen(camera.MsmfIndex, VideoCaptureAPIs.MSMF, null, forceMjpg: false);
+            }
+            if (capture is null)
+                throw new InvalidOperationException(
                               $"„{camera.Name}“ konnte nicht geöffnet werden. Wird sie von einer anderen App benutzt " +
                               "oder ist der Kamerazugriff unter Einstellungen › Datenschutz › Kamera gesperrt?");
 
@@ -68,7 +77,7 @@ namespace FaceTrackingApp.Services
             _thread.Start();
         }
 
-        private static VideoCapture? TryOpen(int index, VideoCaptureAPIs api, ResolutionOption res)
+        private static VideoCapture? TryOpen(int index, VideoCaptureAPIs api, ResolutionOption? res, bool forceMjpg)
         {
             VideoCapture? cap = null;
             try
@@ -80,16 +89,23 @@ namespace FaceTrackingApp.Services
                     return null;
                 }
 
-                // MJPG zuerst setzen: viele USB-Kameras schaffen 720p/1080p mit 30 FPS nur komprimiert.
-                cap.Set(VideoCaptureProperties.FourCC, VideoWriter.FourCC('M', 'J', 'P', 'G'));
-                cap.Set(VideoCaptureProperties.FrameWidth, res.Width);
-                cap.Set(VideoCaptureProperties.FrameHeight, res.Height);
-                cap.Set(VideoCaptureProperties.Fps, 30);
+                // MJPG nur bei DirectShow erzwingen: viele USB-Kameras schaffen 720p/1080p mit 30 FPS nur komprimiert.
+                // Eingebaute MIPI-Kameras liefern dagegen meist nur NV12/YUY2 – dort nichts erzwingen.
+                if (forceMjpg)
+                    cap.Set(VideoCaptureProperties.FourCC, VideoWriter.FourCC('M', 'J', 'P', 'G'));
+                if (res is not null)
+                {
+                    cap.Set(VideoCaptureProperties.FrameWidth, res.Width);
+                    cap.Set(VideoCaptureProperties.FrameHeight, res.Height);
+                    cap.Set(VideoCaptureProperties.Fps, 30);
+                }
                 cap.Set(VideoCaptureProperties.BufferSize, 1); // geringe Latenz (falls vom Treiber unterstützt)
 
                 // Ein Testbild lesen – manche Treiber melden "offen", liefern aber nichts.
+                // Media Foundation braucht für das erste Bild deutlich länger als DirectShow.
+                int attempts = api == VideoCaptureAPIs.MSMF ? 120 : 20; // ≈3 s bzw. 0,5 s
                 using var probe = new Mat();
-                for (int i = 0; i < 20; i++)
+                for (int i = 0; i < attempts; i++)
                 {
                     if (cap.Read(probe) && !probe.Empty())
                         return cap;
